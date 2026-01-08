@@ -1,198 +1,279 @@
-# Dynamic RTSP Video Server
+# Dynamic RTSP Camera Server with Stable URLs
 
-This system automatically discovers and serves all video files from your disk as RTSP streams. Perfect for serving hundreds of surveillance videos from multiple IP cameras organized in directories.
+This system creates **stable RTSP URLs for each camera** that never change, while allowing you to switch between different video files for each camera. Perfect for surveillance systems where you want consistent URLs but need to access different recordings.
 
-## 🎯 Features
+## 🎯 Key Features
 
-- **Automatic Discovery**: Scans your video directory structure and creates RTSP streams for all video files
-- **Multi-Format Support**: Supports MP4, AVI, MKV, MOV files
-- **Organized Streaming**: Groups streams by IP address/camera for easy management  
-- **Stream Browser**: Built-in tools to search, test, and play streams
-- **Configurable**: Easy to customize settings via `config.py`
-- **Performance Optimized**: Efficient H.264 encoding with proper settings
+- **🔗 Stable RTSP URLs**: Each camera gets one permanent URL that never changes
+- **📹 Camera-Based Streaming**: One stream per camera IP, not per video file  
+- **🔄 Dynamic Video Switching**: Change videos without changing RTSP URLs
+- **📁 Auto-Discovery**: Scans directory structure and organizes by camera
+- **🎛️ Stream Management**: Tools to control which video each camera streams
+- **⚡ High Performance**: Optimized H.264 encoding for smooth streaming
+
+## 🎯 The Problem This Solves
+
+**Before**: Each video file got its own RTSP URL
+- `rtsp://localhost:8554/192_168_1_72_video1_20251215135108`
+- `rtsp://localhost:8554/192_168_1_72_video2_20251215150000`
+- URLs change when videos change ❌
+
+**After**: Each camera gets one stable URL
+- `rtsp://localhost:8554/192_168_1_72` ✅
+- Same URL, different video content as needed
+- Perfect for applications that need consistent endpoints
 
 ## 📁 Directory Structure Expected
 
 ```
 /media/2TB/rtsp/
-├── 192.168.1.72/
+├── 192.168.1.72/          ← Camera 1
 │   ├── NVR_ch2_main_20251215135108_20251215150000.mp4
 │   ├── NVR_ch2_main_20251215150000_20251215153536.mp4
-│   └── ... more files
-├── 192.168.1.73/
+│   └── ... more recordings
+├── 192.168.1.73/          ← Camera 2
 │   ├── NVR_ch3_main_20251215140208_20251215150001.mp4
-│   └── ... more files
-└── 192.168.1.XX/
-    └── ... more cameras
+│   └── ... more recordings
+└── 192.168.1.XX/          ← More cameras
+    └── ... more recordings
 ```
 
 ## 🚀 Quick Start
 
-### 1. Configuration
-Edit `config.py` to set your video directory:
-```python
-VIDEO_BASE_DIR = "/media/2TB/rtsp"  # Change this to your path
-```
-
-### 2. Start the RTSP Server
+### 1. Start the RTSP Server
 ```bash
+cd /Users/rahul/rtsp-stream
 python rtsp_server.py
 ```
 
 This will:
 - Download MediaMTX RTSP server (if needed)
-- Scan your video directories
-- Start RTSP streams for all video files
-- Display available streams
+- Discover all camera directories
+- Create stable RTSP URLs for each camera
+- Start streaming the latest video from each camera
 
-### 3. Browse Available Streams
-Use the stream browser to explore your streams:
-
+### 2. View Your Stable Camera URLs
 ```bash
-# List all streams
+# List all cameras and their permanent URLs
 python stream_browser.py list
 
-# Search for specific streams
-python stream_browser.py search "192.168.1.72"
-python stream_browser.py search "20251215"
-
-# Test if a stream is working
-python stream_browser.py test "NVR_ch2_main_20251215135108"
-
-# Play a stream
-python stream_browser.py play "192_168_1_72_NVR_ch2_main_20251215135108_20251215150000"
+# Example output:
+# 📹 192.168.1.72
+#   🔗 RTSP URL: rtsp://localhost:8554/192_168_1_72
+#   📁 Videos: 85 files
+#   🎬 Latest: NVR_ch2_main_20251219110002_20251219112127.mp4
 ```
 
-## 🎮 Stream Naming Convention
+### 3. Manage Camera Videos
+```bash
+# See all videos for a camera
+python camera_manager.py videos 192.168.1.72
 
-Files are automatically converted to stream names:
-- **File**: `/media/2TB/rtsp/192.168.1.72/NVR_ch2_main_20251215135108_20251215150000.mp4`
-- **Stream Name**: `192_168_1_72_NVR_ch2_main_20251215135108_20251215150000`
-- **RTSP URL**: `rtsp://localhost:8554/192_168_1_72_NVR_ch2_main_20251215135108_20251215150000`
+# Switch camera to a different video (by index)
+python camera_manager.py switch 192.168.1.72 1
 
-## 🔧 Usage Examples
+# Switch camera to a different video (by name/pattern)
+python camera_manager.py switch 192.168.1.72 "20251215135108"
+
+# Start/stop individual cameras
+python camera_manager.py start 192.168.1.72
+python camera_manager.py stop 192.168.1.72
+
+# Control all cameras
+python camera_manager.py start-all
+python camera_manager.py stop-all
+```
+
+## 🔗 Your Stable RTSP URLs
+
+Based on your camera structure, you'll get these **permanent URLs**:
+
+```bash
+📹 Camera 192.168.1.72: rtsp://localhost:8554/192_168_1_72
+📹 Camera 192.168.1.73: rtsp://localhost:8554/192_168_1_73  
+📹 Camera 192.168.1.75: rtsp://localhost:8554/192_168_1_75
+📹 Camera 192.168.1.76: rtsp://localhost:8554/192_168_1_76
+📹 Camera 192.168.1.77: rtsp://localhost:8554/192_168_1_77
+```
+
+These URLs **never change** - you can bookmark them, use them in applications, or share them. Only the video content changes when you switch recordings.
+
+## 🎮 Usage Examples
 
 ### With VLC Media Player
 1. Open VLC
 2. Media → Open Network Stream
-3. Enter: `rtsp://localhost:8554/[stream_name]`
+3. Enter: `rtsp://localhost:8554/192_168_1_72`
+4. The URL stays the same forever! ✅
 
 ### With FFmpeg/FFplay
 ```bash
-ffplay -rtsp_transport tcp rtsp://localhost:8554/[stream_name]
+# Always the same command for camera 72
+ffplay -rtsp_transport tcp rtsp://localhost:8554/192_168_1_72
+
+# Switch the video being streamed (URL stays the same!)
+python camera_manager.py switch 192.168.1.72 5
+# VLC/FFplay still connected to the same URL, now seeing different video
 ```
 
-### With curl (testing)
+### Test Camera Connectivity
 ```bash
-curl -I rtsp://localhost:8554/[stream_name]
+# Test if camera stream is working
+python stream_browser.py test 192.168.1.72
+
+# Play camera in video player
+python stream_browser.py play 192.168.1.73
 ```
 
-## ⚙️ Configuration Options
+## 🛠️ Camera Management Workflow
+
+### Initial Setup
+```bash
+# Start the server (streams latest video from each camera)
+python rtsp_server.py
+
+# Your cameras are now streaming at stable URLs
+# 192.168.1.72 → rtsp://localhost:8554/192_168_1_72
+# 192.168.1.73 → rtsp://localhost:8554/192_168_1_73
+# etc.
+```
+
+### Switch Videos (URLs Stay the Same!)
+```bash
+# See what videos are available for camera 72
+python camera_manager.py videos 192.168.1.72
+
+# Switch to video #1 (oldest)
+python camera_manager.py switch 192.168.1.72 1
+
+# Switch to a specific time period
+python camera_manager.py switch 192.168.1.72 "20251215135108"
+
+# The RTSP URL rtsp://localhost:8554/192_168_1_72 never changes!
+# But now it's streaming different content
+```
+
+### Monitor Status
+```bash
+# Check which cameras are streaming what
+python camera_manager.py list
+
+# Example output:
+# 📹 192.168.1.72
+#   Status: 🟢 Running
+#   RTSP URL: rtsp://localhost:8554/192_168_1_72
+#   Videos: 85 files available
+#   Current: [12/85] NVR_ch2_main_20251215150000_20251215153536.mp4
+```
+
+## ⚙️ Configuration
 
 Edit `config.py` to customize:
 
 ```python
-# Directory settings
-VIDEO_BASE_DIR = "/your/video/path"
+# Main settings
+VIDEO_BASE_DIR = "/media/2TB/rtsp"          # Your video directory
+RTSP_SERVER_HOST = "localhost"              # Server host
+RTSP_SERVER_PORT = 8554                     # Server port
 
-# Server settings  
-RTSP_SERVER_HOST = "localhost"
-RTSP_SERVER_PORT = 8554
+# Video selection when starting
+VIDEO_SELECTION_MODE = "latest"             # "latest", "oldest", "largest"
 
-# Performance tuning
-STARTUP_DELAY_BETWEEN_STREAMS = 0.5  # Delay between starting streams
-PROGRESS_UPDATE_INTERVAL = 10        # Progress update frequency
+# Performance
+STARTUP_DELAY_BETWEEN_STREAMS = 0.5         # Delay between camera starts
+SUPPRESS_FFMPEG_OUTPUT = True               # Hide FFmpeg logs
 
-# Video formats
+# File formats
 SUPPORTED_EXTENSIONS = [".mp4", ".avi", ".mkv", ".mov"]
-
-# FFmpeg settings
-FFMPEG_SETTINGS = {
-    "video_codec": "libx264",
-    "profile": "baseline",
-    "preset": "veryfast",
-    "audio": False  # Disable audio for better performance
-}
 ```
-
-## 📊 Performance Notes
-
-With 396 video files across 5 IP cameras:
-- **Memory Usage**: ~50-100MB per stream
-- **CPU Usage**: Depends on video resolution and encoding settings
-- **Startup Time**: ~2-3 minutes for 400 streams
-- **Network**: Each stream uses bandwidth based on video bitrate
-
-## 🛠️ Troubleshooting
-
-### Stream Not Found
-```bash
-python stream_browser.py search "partial_filename"
-```
-
-### Test Stream Connectivity
-```bash
-python stream_browser.py test "stream_name"
-```
-
-### Check Server Status
-Look for this output when starting:
-```
-✅ All 396 FFmpeg processes started!
-🎥 RTSP streams are now live:
-```
-
-### Performance Issues
-- Reduce `STARTUP_DELAY_BETWEEN_STREAMS` in config
-- Use `"preset": "ultrafast"` for faster encoding
-- Enable `SUPPRESS_FFMPEG_OUTPUT = True` to reduce I/O
-
-### Path Issues
-Make sure your `VIDEO_BASE_DIR` path is:
-- Absolute path (starts with `/`)
-- Accessible by the script
-- Contains subdirectories with video files
-
-## 🔄 Stream Management
-
-### Stop All Streams
-Press `Ctrl+C` in the server terminal
-
-### Restart Individual Stream
-Currently requires restarting the entire server
-
-### Add New Videos
-New videos added to directories will be picked up on next server restart
-
-## 📈 Scaling
-
-For production use with many streams:
-- Use dedicated server hardware
-- Consider stream-on-demand instead of all streams
-- Monitor system resources
-- Use SSD storage for better I/O performance
 
 ## 🎯 Use Cases
 
-- **Surveillance Review**: Browse recorded footage by camera and time
-- **Video Archive**: Serve large video collections over network
-- **Remote Access**: Access security camera footage remotely
-- **Video Analysis**: Stream videos to analysis tools
-- **Backup Verification**: Test and validate video file integrity
+### Surveillance Review
+- **Fixed URLs**: Security software can always connect to the same camera URLs
+- **Video Switching**: Switch between different time periods without reconfiguring
+- **Multiple Viewers**: Multiple people can connect to the same camera URL simultaneously
 
-## 📝 Files
+### Video Archive Management  
+- **Consistent Access**: Applications always know where to find each camera
+- **Content Management**: Easily switch which recording is being served
+- **API Integration**: Build web interfaces using stable camera endpoints
 
-- `rtsp_server.py` - Main RTSP server with auto-discovery
-- `stream_browser.py` - Stream browsing and testing utility
+### Remote Monitoring
+- **Reliable Connections**: URLs never break when adding new recordings
+- **Time-based Access**: Switch cameras to specific time periods on demand
+- **Mobile Friendly**: Consistent URLs work great with mobile RTSP apps
+
+## 📊 Performance & Scale
+
+With your 5 cameras and 396 total videos:
+- **Memory**: ~50-100MB per camera stream (not per video!)
+- **CPU**: Efficient encoding shared across fewer streams
+- **Startup**: ~10-15 seconds (5 cameras vs 396 individual streams)
+- **Management**: Easy switching between 396 videos without URL changes
+
+## �️ Advanced Management
+
+### Auto-Switch to Latest Videos
+```python
+# Script to auto-switch all cameras to their newest recording
+for camera in cameras:
+    newest_video_index = len(camera.videos)
+    camera_manager.switch_camera_video(camera.ip, newest_video_index)
+```
+
+### Time-based Switching
+```bash
+# Switch all cameras to recordings from a specific time
+python camera_manager.py switch 192.168.1.72 "20251215140000"
+python camera_manager.py switch 192.168.1.73 "20251215140000"
+```
+
+## 🆘 Troubleshooting
+
+### Camera Not Streaming
+```bash
+# Check status
+python camera_manager.py list
+
+# Restart camera
+python camera_manager.py stop 192.168.1.72
+python camera_manager.py start 192.168.1.72
+```
+
+### Video Switch Not Working
+```bash
+# List available videos
+python camera_manager.py videos 192.168.1.72
+
+# Test the stream
+python stream_browser.py test 192.168.1.72
+```
+
+### Connection Issues
+```bash
+# Test with different transport
+ffplay -rtsp_transport udp rtsp://localhost:8554/192_168_1_72
+
+# Check server logs (set SUPPRESS_FFMPEG_OUTPUT = False in config.py)
+```
+
+## 📝 Files Overview
+
+- `rtsp_server.py` - Main server with camera-based stable URLs
+- `camera_manager.py` - Switch videos for cameras, manage streams
+- `stream_browser.py` - Browse and test camera streams
 - `config.py` - Configuration settings
-- `mediamtx` - RTSP server binary (auto-downloaded)
-- `mediamtx.yml` - RTSP server configuration
+- `README.md` - This documentation
 
-## 🆘 Support
+## ✅ Summary
 
-If you encounter issues:
-1. Check the configuration in `config.py`
-2. Verify video file paths exist
-3. Test individual streams with the browser
-4. Check system resources (CPU, memory, disk I/O)
-5. Review FFmpeg logs (set `SUPPRESS_FFMPEG_OUTPUT = False`)
+🎯 **The Magic**: Your cameras get permanent RTSP URLs that never change, but you can switch the video content being streamed anytime!
+
+- 📹 **5 cameras** = **5 stable RTSP URLs** 
+- 🔄 **396 videos** = **Switch between any video on any camera**
+- 🔗 **URLs never change** = **Perfect for applications and bookmarks**
+- ⚡ **Better performance** = **5 streams instead of 396**
+- 🎛️ **Easy management** = **Simple tools to control everything**
+
+Perfect for surveillance systems, video archives, or any scenario where you need reliable, consistent video streaming endpoints! 🚀

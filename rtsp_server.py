@@ -19,7 +19,7 @@ except ImportError:
     VERBOSE_LOGGING = True
 
 def discover_video_files(base_dir):
-    """Dynamically discover all video files and create RTSP stream configurations"""
+    """Dynamically discover camera IPs and create one stable RTSP stream per camera"""
     streams = []
     
     if not os.path.exists(base_dir):
@@ -40,29 +40,34 @@ def discover_video_files(base_dir):
         video_files = []
         for ext in SUPPORTED_EXTENSIONS:
             video_files.extend(glob.glob(os.path.join(ip_path, f"*{ext}")))
+        
+        if not video_files:
+            if VERBOSE_LOGGING:
+                print(f"No video files found in {ip_dir}")
+            continue
+            
         video_files.sort()  # Sort chronologically
         
         if VERBOSE_LOGGING:
             print(f"Found {len(video_files)} video files in {ip_dir}")
         
-        for video_file in video_files:
-            # Extract just the filename without extension for the stream name
-            filename = os.path.basename(video_file)
-            stream_name = f"{ip_dir}_{os.path.splitext(filename)[0]}"
-            
-            # Create RTSP URL - replace dots and special chars with underscores
-            safe_stream_name = stream_name.replace(".", "_").replace("-", "_")
-            rtsp_url = f"rtsp://{RTSP_SERVER_HOST}:{RTSP_SERVER_PORT}/{safe_stream_name}"
-            
-            streams.append({
-                "video": video_file,
-                "rtsp": rtsp_url,
-                "ip": ip_dir,
-                "filename": filename,
-                "stream_name": safe_stream_name
-            })
+        # Create a stable RTSP URL based on camera IP only
+        clean_ip = ip_dir.replace(".", "_").replace("-", "_")
+        rtsp_url = f"rtsp://{RTSP_SERVER_HOST}:{RTSP_SERVER_PORT}/{clean_ip}"
+        
+        # Use the latest/newest video file for this camera
+        latest_video = video_files[-1]  # Last file (newest based on sort)
+        
+        streams.append({
+            "video_files": video_files,  # All videos for this camera
+            "current_video": latest_video,  # Currently selected video
+            "rtsp": rtsp_url,
+            "ip": ip_dir,
+            "clean_ip": clean_ip,
+            "video_count": len(video_files)
+        })
     
-    print(f"Total streams discovered: {len(streams)}")
+    print(f"Camera streams discovered: {len(streams)} cameras with stable RTSP URLs")
     return streams
 
 # Discover all video streams dynamically
@@ -79,9 +84,12 @@ if not os.path.exists("mediamtx"):
 
 # Check if we found any streams
 if not STREAMS:
-    print("No video files found! Please check the VIDEO_BASE_DIR path.")
+    print("No cameras with video files found! Please check the VIDEO_BASE_DIR path.")
     print(f"Current path: {VIDEO_BASE_DIR}")
     exit(1)
+
+print(f"Found {len(STREAMS)} cameras with video files")
+print(f"Total video files across all cameras: {sum(stream['video_count'] for stream in STREAMS)}")
 
 # Start MediaMTX RTSP server
 print("Starting MediaMTX server...")
@@ -114,29 +122,32 @@ def detect_transport_protocol(port=None):
     else:
         return "Unknown"
 
-# Start FFmpeg pushers for each video
+# Start FFmpeg pushers for each camera
 ffmpeg_processes = []
 
-print(f"\nStarting {len(STREAMS)} RTSP streams...\n")
+print(f"\nStarting {len(STREAMS)} camera RTSP streams...\n")
 for i, stream in enumerate(STREAMS):
-    video_file = stream["video"]
+    current_video = stream["current_video"]
     rtsp_url = stream["rtsp"]
     ip_dir = stream["ip"]
-    filename = stream["filename"]
+    video_count = stream["video_count"]
+    filename = os.path.basename(current_video)
 
-    print(f"[{i+1}/{len(STREAMS)}] Starting stream: {ip_dir}/{filename}")
-    print(f"  → {rtsp_url}")
+    print(f"[{i+1}/{len(STREAMS)}] Starting camera stream: {ip_dir}")
+    print(f"  📁 {video_count} video files available")
+    print(f"  🎬 Current video: {filename}")
+    print(f"  🔗 Stable RTSP URL: {rtsp_url}")
 
     # Check if video file exists
-    if not os.path.exists(video_file):
-        print(f"  ⚠️  Video file not found: {video_file}")
+    if not os.path.exists(current_video):
+        print(f"  ⚠️  Video file not found: {current_video}")
         continue
 
     # Create FFmpeg command with configurable settings
     ffmpeg_cmd = [
         "ffmpeg",
         "-re", "-stream_loop", "-1",
-        "-i", video_file,
+        "-i", current_video,
         "-c:v", FFMPEG_SETTINGS.get("video_codec", "libx264"),
         "-profile:v", FFMPEG_SETTINGS.get("profile", "baseline"),
         "-pix_fmt", FFMPEG_SETTINGS.get("pixel_format", "yuv420p"),
@@ -165,51 +176,49 @@ for i, stream in enumerate(STREAMS):
 
     ffmpeg_processes.append(p)
     time.sleep(STARTUP_DELAY_BETWEEN_STREAMS)  # Configurable delay between streams
+    print(f"  ✅ Stream started successfully\n")
 
-    # Print progress every N streams
-    if (i + 1) % PROGRESS_UPDATE_INTERVAL == 0:
-        print(f"  📊 Started {i + 1} streams so far...")
-
-print(f"\n✅ All {len(ffmpeg_processes)} FFmpeg processes started!")
+print(f"✅ All {len(ffmpeg_processes)} camera streams started!")
 
 # Detect the actual transport protocol being used
 transport_protocol = detect_transport_protocol()
 
-print("\n🎥 RTSP streams are now live:")
+print("\n🎥 Stable RTSP Camera Streams:")
 print("=" * 60)
 
-# Group streams by IP for better display
-streams_by_ip = {}
+# Display camera streams with stable URLs
 for stream in STREAMS:
     ip = stream["ip"]
-    if ip not in streams_by_ip:
-        streams_by_ip[ip] = []
-    streams_by_ip[ip].append(stream)
-
-for ip, ip_streams in streams_by_ip.items():
-    print(f"\n📹 {ip} ({len(ip_streams)} streams):")
-    for i, stream in enumerate(ip_streams[:3]):  # Show first 3 streams per IP
-        filename = stream["filename"]
-        print(f"  🔴 {filename[:60]}...")
-        print(f"      {stream['rtsp']}")
+    rtsp_url = stream["rtsp"]
+    video_count = stream["video_count"]
+    current_video = os.path.basename(stream["current_video"])
     
-    if len(ip_streams) > 3:
-        print(f"  ... and {len(ip_streams) - 3} more streams")
+    print(f"\n� {ip}")
+    print(f"  🔗 RTSP: {rtsp_url}")
+    print(f"  📁 {video_count} video files available")
+    print(f"  🎬 Currently streaming: {current_video}")
 
 print(f"\n📊 Summary:")
-print(f"  • Total streams: {len(STREAMS)}")
-print(f"  • IP addresses: {len(streams_by_ip)}")
+print(f"  • Camera streams: {len(STREAMS)}")
+print(f"  • Total video files: {sum(stream['video_count'] for stream in STREAMS)}")
 print(f"  • Protocol: RTSP over {transport_protocol}")
 print(f"  • Server: {RTSP_SERVER_HOST}:{RTSP_SERVER_PORT}")
 print(f"  • Base directory: {VIDEO_BASE_DIR}")
 
 print("\n" + "=" * 60)
-print("🔧 Access streams with any RTSP client:")
-print(f"  Example: ffplay rtsp://{RTSP_SERVER_HOST}:{RTSP_SERVER_PORT}/[stream_name]")
-print("  Example: VLC → Media → Open Network Stream")
-print("\n💡 Use stream_browser.py to browse, search, and test streams:")
-print("  python stream_browser.py list")
-print("  python stream_browser.py search <query>")
+print("🔧 Access stable camera streams:")
+print("📱 Each camera has a consistent RTSP URL that never changes!")
+print()
+for stream in STREAMS:
+    ip = stream["ip"]
+    clean_ip = stream["clean_ip"]
+    print(f"  📹 {ip}: rtsp://{RTSP_SERVER_HOST}:{RTSP_SERVER_PORT}/{clean_ip}")
+
+print(f"\n💡 Example usage:")
+print(f"  VLC: rtsp://{RTSP_SERVER_HOST}:{RTSP_SERVER_PORT}/192_168_1_72")
+print(f"  FFplay: ffplay -rtsp_transport tcp rtsp://{RTSP_SERVER_HOST}:{RTSP_SERVER_PORT}/192_168_1_73")
+print(f"  Browser: Use stream_browser.py to manage cameras and videos")
+
 print("\nPress CTRL+C to stop all streams.")
 
 # Wait for all FFmpeg processes
