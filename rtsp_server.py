@@ -6,10 +6,12 @@ import socket
 
 # List of input videos and RTSP paths
 STREAMS = [
-    {"video": "anpr.mp4", "rtsp": "rtsp://localhost:8554/anpr"},
-    {"video": "both.mp4", "rtsp": "rtsp://localhost:8554/both"},
-    {"video": "inout.mp4", "rtsp": "rtsp://localhost:8554/inout"},
-    {"video": "new.mp4", "rtsp": "rtsp://localhost:8554/new"},
+    {"video": "72.mp4", "rtsp": "rtsp://localhost:8554/192_168_1_72"},
+    {"video": "73.mp4", "rtsp": "rtsp://localhost:8554/192_168_1_73"},
+    # {"video": "74.mp4", "rtsp": "rtsp://localhost:8554/192_168_1_74"},
+    {"video": "75.mp4", "rtsp": "rtsp://localhost:8554/192_168_1_75"},
+    {"video": "76.mp4", "rtsp": "rtsp://localhost:8554/192_168_1_76"},
+    {"video": "77.mp4", "rtsp": "rtsp://localhost:8554/192_168_1_77"},
 ]
 
 # Download MediaMTX if not present
