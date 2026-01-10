@@ -7,11 +7,11 @@ import glob
 
 # List of video folders and RTSP paths
 STREAMS = [
-    {"folder": "72", "rtsp": "rtsp://localhost:8554/192_168_1_72"},
-    {"folder": "73", "rtsp": "rtsp://localhost:8554/192_168_1_73"},
-    {"folder": "75", "rtsp": "rtsp://localhost:8554/192_168_1_75"},
-    {"folder": "76", "rtsp": "rtsp://localhost:8554/192_168_1_76"},
-    {"folder": "77", "rtsp": "rtsp://localhost:8554/192_168_1_77"},
+    {"folder": "72", "rtsp": "rtsp://localhost:8554/72"},
+    {"folder": "73", "rtsp": "rtsp://localhost:8554/73"},
+    {"folder": "75", "rtsp": "rtsp://localhost:8554/75"},
+    {"folder": "76", "rtsp": "rtsp://localhost:8554/76"},
+    {"folder": "77", "rtsp": "rtsp://localhost:8554/77"},
 ]
 
 def get_videos_from_folder(folder_name):
